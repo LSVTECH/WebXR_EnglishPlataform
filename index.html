@@ -438,6 +438,7 @@
     let isRecording = false;
     let recognizedText = "";
     let speechAnimationInterval = null;
+    let recognitionFallbackTimeout = null;
     
     // Hardcode practice language to English (US) as we are practicing English
     const currentLang = 'en-US';
@@ -496,13 +497,17 @@
 
       recognition.onend = () => {
         console.log("Recognition lifecycle complete. recognizedText:", recognizedText);
+        clearTimeout(recognitionFallbackTimeout);
         isRecording = false;
         
         if (recognizedText) {
+          updateUIState("Thinking...");
+          setCubeState("thinking");
           sendToGemini(recognizedText);
         } else {
           updateUIState("HOLD M TO SPEAK");
           setCubeState("idle");
+          document.getElementById('userText').setAttribute('value', 'You: ...');
         }
       };
     } else {
@@ -636,14 +641,20 @@
     function stopRecording() {
       if (!isRecording || !recognition) return;
       
-      updateUIState("Thinking...");
-      setCubeState("thinking");
-      
       try {
         recognition.stop();
       } catch (err) {
         console.error("Failed to stop speech recognition:", err);
       }
+
+      // Safety fallback: VR browsers sometimes fail to fire the onend event.
+      clearTimeout(recognitionFallbackTimeout);
+      recognitionFallbackTimeout = setTimeout(() => {
+        if (isRecording) {
+          console.warn("Safety fallback: onend did not fire. Forcing reset.");
+          recognition.onend();
+        }
+      }, 3000);
     }
 
     // ==========================================
