@@ -119,10 +119,17 @@
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
-      transition: all 0.2s ease;
+      transition: all 0.2s ease, background 0.5s ease;
       pointer-events: auto;
       user-select: none;
       -webkit-user-select: none;
+    }
+    .talk-btn:hover {
+      background: linear-gradient(135deg, #4f46e5, #db2777);
+    }
+    .talk-btn.listening {
+      background: linear-gradient(135deg, #06b6d4, #22d3ee);
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.4);
     }
 
     .talk-btn:active {
@@ -135,7 +142,7 @@
       margin-top: 20px;
       padding-top: 15px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
-      display: none;
+      display: block;
     }
 
     .score-row {
@@ -227,18 +234,26 @@
       <!-- Desktop Click/Touch talk button -->
       <button id="talkButton" class="talk-btn">Hold to Speak</button>
 
-      <!-- 2D Scoreboard for booking details -->
-      <div id="hudScores" class="hud-scores">
-        <div class="score-row">
-          <span class="score-label">Booking Status:</span>
-          <span id="bookingStatus2D" style="color: #fbbf24; font-weight: bold;">In Progress...</span>
-        </div>
-        <div class="score-row">
-          <span class="score-label">Room:</span>
-          <span id="roomDetails2D" style="color: #a5b4fc; font-weight: 600;">Not Selected</span>
-        </div>
-        <div id="hudTip" class="tip-box">Welcome! Tell me what kind of room you'd like to book.</div>
-      </div>
+<!-- 2D Scoreboard for booking details -->
+<div id="hudScores" class="hud-scores">
+  <div class="score-row">
+    <span class="score-label">Booking Status:</span>
+    <span id="bookingStatus2D" style="color: #fbbf24; font-weight: bold;">In Progress...</span>
+  </div>
+  <div class="score-row">
+    <span class="score-label">Room:</span>
+    <span id="roomDetails2D" style="color: #a5b4fc; font-weight: 600;">Not Selected</span>
+  </div>
+  <div class="score-row">
+    <span class="score-label">Guest:</span>
+    <span id="guestName2D" style="color: #a5b4fc; font-weight: 600;">Guest: TBD</span>
+  </div>
+  <div class="score-row">
+    <span class="score-label">Nights:</span>
+    <span id="nights2D" style="color: #a5b4fc; font-weight: 600;">Nights: TBD</span>
+  </div>
+  <div id="hudTip" class="tip-box">Welcome! Tell me what kind of room you'd like to book.</div>
+</div>
 
       <div class="mic-instruction">
         👉 <strong>Inside VR:</strong> Hold the controller Trigger to speak.<br>
@@ -259,7 +274,7 @@
   <a-scene shadow="type: pcfsoft" renderer="antialias: true; colorManagement: true;">
     
     <!-- Environment preset 'japan' provides a nice hotel-like serene outdoor environment -->
-    <a-entity environment="preset: japan; groundColor: #445; skyType: gradient; lighting: none; shadow: true"></a-entity>
+    <a-entity environment="preset: none; groundColor: #f5f5dc; groundTexture: none; skyColor: #f5f5dc; lighting: none; fog: 0.4" ></a-entity>
 
     <!-- CUSTOM LIGHTING SYSTEM -->
     <a-entity light="type: ambient; color: #1e1b4b; intensity: 0.7"></a-entity>
@@ -370,6 +385,9 @@
               font="https://cdn.aframe.io/fonts/Roboto-msdf.json"
               negate="false">
       </a-text>
+
+      <a-text id="guestNameText" value="Guest: TBD" align="center" position="0 -0.60 0.01" width="2.5" color="#a5b4fc" font="https://cdn.aframe.io/fonts/Roboto-msdf.json" negate="false"></a-text>
+      <a-text id="nightsText" value="Nights: TBD" align="center" position="0 -0.70 0.01" width="2.5" color="#a5b4fc" font="https://cdn.aframe.io/fonts/Roboto-msdf.json" negate="false"></a-text>
 
     </a-plane>
 
@@ -495,7 +513,14 @@
         console.log("Recognition lifecycle complete. recognizedText:", recognizedText);
         clearTimeout(recognitionFallbackTimeout);
         isRecording = false;
-        
+
+        // Reset button visual state
+        const talkBtn = document.getElementById('talkButton');
+        if (talkBtn) {
+          talkBtn.classList.remove('listening');
+          talkBtn.textContent = 'Hold to Speak';
+        }
+
         if (recognizedText) {
           updateUIState("Thinking...");
           setCubeState("thinking");
@@ -611,6 +636,13 @@
     function startRecording() {
       if (!recognition) return;
       if (isRecording) return;
+
+      // Update UI button visual state
+      const talkBtn = document.getElementById('talkButton');
+      if (talkBtn) {
+        talkBtn.classList.add('listening');
+        talkBtn.textContent = 'Hold to Speak (Listening…)';
+      }
 
       // Reset text
       recognizedText = "";
@@ -747,10 +779,12 @@
     // ------------------------------------------
     // REPLACED WITH BOOKING STATUS DISPLAY LOGIC
     // ------------------------------------------
-    function updateBookingUI(bookingStatus, roomType, roomNumber) {
+    function updateBookingUI(bookingStatus, roomType, roomNumber, guestName, nights) {
       // 1. Update A-Frame 3D Texts in VR
       const status3D = document.getElementById('bookingStatusText');
       const details3D = document.getElementById('roomDetailsText');
+      const name3D = document.getElementById('guestNameText');
+      const nights3D = document.getElementById('nightsText');
       
       const isCompleted = bookingStatus === "completed";
       
@@ -766,10 +800,19 @@
         }
         details3D.setAttribute('value', roomText);
       }
+      
+      if (name3D) {
+        name3D.setAttribute('value', guestName ? `Guest: ${guestName}` : "Guest: TBD");
+      }
+      if (nights3D) {
+        nights3D.setAttribute('value', nights ? `${nights} night(s)` : "Nights: TBD");
+      }
 
       // 2. Update 2D Screen Overlay
       const status2D = document.getElementById('bookingStatus2D');
       const details2D = document.getElementById('roomDetails2D');
+      const name2D = document.getElementById('guestName2D');
+      const nights2D = document.getElementById('nights2D');
 
       if (status2D && details2D) {
         status2D.textContent = isCompleted ? "Completed ✓" : "In Progress...";
@@ -780,6 +823,12 @@
           roomText2D = `${roomType || 'Standard'} - No. ${roomNumber || 'TBD'}`;
         }
         details2D.textContent = roomText2D;
+      }
+      if (name2D) {
+        name2D.textContent = guestName ? `Guest: ${guestName}` : "Guest: TBD";
+      }
+      if (nights2D) {
+        nights2D.textContent = nights ? `${nights} night(s)` : "Nights: TBD";
       }
     }xt;
       }
@@ -801,7 +850,7 @@
         // System prompt configures the AI role as a Hotel Receptionist returning JSON
         const systemPrompt = `You are a friendly, professional, and welcoming hotel receptionist in a virtual reality (VR) Hotel.
 Speak ONLY in English.
-Your goal is to help the user book a room. You MUST ask them about their preferred room type (e.g., Single, Double, Suite) and how many nights they will stay.
+Your goal is to help the user book a room. You MUST ask them for their full name, how many nights they will stay, and their preferred room type (e.g., Single, Double, Suite).
 Once you have this information, confirm their booking and assign them a random room number between 101 and 599.
 Keep your conversational responses brief (1-3 sentences maximum).
 
@@ -809,8 +858,10 @@ Your response MUST be a JSON object with the following schema:
 {
   "receptionistResponse": "Your conversational reply in English, confirming or asking for details.",
   "bookingStatus": "in_progress", // Change to "completed" ONLY when you have all info and have assigned a room number.
-  "roomType": "Double", // The room type chosen, or null if not yet confirmed.
-  "roomNumber": 204 // The assigned room number, or null if not yet assigned.
+  "guestName": null, // The user's name, or null if not yet provided.
+  "nights": null, // Number of nights, or null if not yet provided.
+  "roomType": null, // The room type chosen, or null if not yet confirmed.
+  "roomNumber": null // The assigned room number, or null if not yet assigned.
 }
 
 Always output ONLY valid JSON. Speak only in English in the receptionistResponse.`;
@@ -867,10 +918,12 @@ Always output ONLY valid JSON. Speak only in English in the receptionistResponse
 
         const aiReply = aiData.receptionistResponse || "Let me check that for you.";
         const bStatus = aiData.bookingStatus || "in_progress";
+        const guestName = aiData.guestName || null;
+        const nights = aiData.nights || null;
 
-        // Display inside VR & Desktop HUD
+        // Update UI
         document.getElementById('aiText').setAttribute('value', `Receptionist: ${aiReply}`);
-        updateBookingUI(bStatus, aiData.roomType, aiData.roomNumber);
+        updateBookingUI(bStatus, aiData.roomType, aiData.roomNumber, guestName, nights);
         
         updateUIState("Speaking...");
         setCubeState("speaking");
